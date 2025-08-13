@@ -1,21 +1,39 @@
 const express = require('express');
 const router = express.Router();
+const User = require('../models/User');
 
-// Mock users data - replace with actual database or Google Sheets integration
-const mockUsers = [
-  { id: 'c92001', name: 'sohaib', email: 'c92001@gmail.com', role: 'employee' },
-  { id: 'c92003', name: 'zeeshan', email: 'c92003@gmail.com', role: 'employee' },
-  { id: '26120081', name: 'Aqsa Khan Jadoon', email: '26120081@gmail.com', role: 'employee' },
-  { id: 'sohaibbaig29', name: 'sohaibbaig29', email: 'sohaibbaig29@gmail.com', role: 'admin' }
-];
-
-// GET /users - Get all users
-router.get('/', (req, res) => {
+// GET /users - Get all users from MongoDB
+router.get('/', async (req, res) => {
   try {
-    res.json(mockUsers);
+    const users = await User.find({}, '-_id id name email password role factory');
+    res.json(users);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch users' });
   }
 });
 
-module.exports = router; 
+// POST /users/upload - Upload users from Excel (admin only, upserts all users in MongoDB)
+router.post('/upload', async (req, res) => {
+  try {
+    const users = req.body.users; // Expecting array of {id, name, email, password, role, factory}
+    if (!Array.isArray(users) || users.length === 0) {
+      return res.status(400).json({ error: 'No users provided' });
+    }
+    // Upsert each user
+    const bulkOps = users.map(user => ({
+      updateOne: {
+        filter: { id: user.id },
+        update: { $set: user },
+        upsert: true
+      }
+    }));
+    await User.bulkWrite(bulkOps);
+    res.json({ success: true, count: users.length });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload users', details: error.message });
+  }
+});
+
+// Export a getter for the in-memory users array (legacy, not used)
+module.exports = router;
+module.exports.__getUploadedUsers = () => []; 

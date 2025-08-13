@@ -1,17 +1,74 @@
 import React, { useState } from 'react';
-import { User, Lock, LogIn, Shield, Star } from 'lucide-react';
+import { User, Lock, LogIn, Shield, Star, Eye, EyeOff, HelpCircle } from 'lucide-react';
 import { authService } from '../services/api';
 import { userService } from '../services/api';
+import { useLocation, useNavigate } from 'react-router-dom';
+import dawlanceLogo from './dawlance-logo.png';
 
 interface LoginScreenProps {
   onLogin: (user: any, isAdmin: boolean) => void;
 }
 
+// Tooltip Component with new design
+const Tooltip: React.FC<{ content: string; children: React.ReactNode }> = ({ content, children }) => {
+  return (
+    <div className="tooltip-container" style={{ 
+      display: 'inline-block', 
+      position: 'relative',
+      cursor: 'help'
+    }}>
+      {children}
+      <div className="tooltip" style={{
+        position: 'absolute',
+        bottom: '100%',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        marginBottom: '8px',
+        padding: '8px 12px',
+        background: 'rgba(75, 85, 99, 0.95)',
+        color: 'white',
+        borderRadius: '6px',
+        fontSize: '12px',
+        lineHeight: '1.4',
+        opacity: 0,
+        visibility: 'hidden',
+        transition: 'opacity 0.2s, visibility 0.2s',
+        zIndex: 1000,
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+        width: '280px',
+        textAlign: 'left',
+        wordWrap: 'break-word',
+        whiteSpace: 'normal'
+      }}>
+        {content}
+        <div style={{
+          position: 'absolute',
+          top: '100%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          border: '4px solid transparent',
+          borderTopColor: 'rgba(75, 85, 99, 0.95)'
+        }}></div>
+      </div>
+      <style>{`
+        .tooltip-container:hover .tooltip {
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+      `}</style>
+    </div>
+  );
+};
+
 const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [isAdminLogin, setIsAdminLogin] = useState(false);
   const [credentials, setCredentials] = useState({ id: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
 
   // Generate random star positions
   const stars = Array.from({ length: 50 }, (_, i) => ({
@@ -42,7 +99,15 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
       const result = await authService.validateUser(credentials.id, credentials.password);
       
       if (result.isValid && result.user) {
-        onLogin(result.user, isAdminLogin);
+        // Use the actual user role from the database instead of the toggle
+        const actualIsAdmin = result.user.role === 'admin' || result.user.id === 'sohaibbaig29';
+        onLogin(result.user, actualIsAdmin);
+        // Redirect to intended page if present
+        if (location.state && location.state.redirectTo) {
+          navigate(location.state.redirectTo);
+        } else {
+          navigate('/dashboard');
+        }
       } else {
         setError('Invalid credentials. Please check your ID and password.');
       }
@@ -53,10 +118,58 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (!credentials.id.trim()) {
+      setError('Please enter your User ID first.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await authService.forgotPassword(credentials.id);
+      if (result.success) {
+        setShowForgotPasswordModal(true);
+        setError('');
+      } else {
+        setError(result.message || 'Failed to process forgot password request.');
+      }
+    } catch (err) {
+      setError('Failed to process forgot password request. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen relative overflow-hidden bg-gradient-to-br from-black via-blue-950 to-blue-900">
 
- {/* Animated stars background */}
+      {/* Beko Logo - Top Left Corner */}
+      <div className="absolute top-6 left-6 z-20">
+        <img 
+          src="https://logos-world.net/wp-content/uploads/2020/11/Beko-Logo.png" 
+          alt="Beko Logo" 
+          className="h-12 w-auto object-contain drop-shadow-lg"
+          style={{ filter: 'brightness(0) invert(1)' }} // Makes the logo white
+        />
+      </div>
+
+      {/* Dawlance Logo - Top Right Corner */}
+      <div className="absolute top-6 right-6 z-20">
+        <div className="relative">
+          {/* White background container */}
+          <div className="bg-white rounded-lg p-3 shadow-2xl border border-gray-200">
+            <img 
+              src={dawlanceLogo}
+              alt="Dawlance Logo" 
+              className="h-12 w-auto object-contain"
+            />
+          </div>
+        </div>
+      </div>
+
+      
+
+      {/* Animated stars background */}
       <div className="absolute inset-0">
         
         {stars.map(star => (
@@ -126,13 +239,20 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-300" />
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={credentials.password}
                   onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
-                  className="w-full pl-12 pr-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-red-200 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-transparent"
+                  className="w-full pl-12 pr-12 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-red-200 focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-transparent"
                   placeholder="Enter your password"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-red-300 hover:text-white transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
               </div>
             </div>
 
@@ -158,6 +278,18 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             </button>
           </form>
 
+          {/* Forgot Password Link */}
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              disabled={loading}
+              className="text-red-200 hover:text-white transition-colors duration-200 text-sm underline disabled:opacity-50"
+            >
+              Forgot Password?
+            </button>
+          </div>
+
           <div className="mt-8 text-center">
             <button
               onClick={() => setIsAdminLogin(!isAdminLogin)}
@@ -169,11 +301,43 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
           <div className="mt-6 text-center">
             <p className="text-red-200 text-xs">
-              Demo credentials: Any ID from the database with password "sohaibbaig29"
+            
             </p>
           </div>
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {showForgotPasswordModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-lg">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center w-12 h-12 bg-blue-100 rounded-full mb-4">
+                <HelpCircle className="w-6 h-6 text-blue-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Forgot Password</h3>
+              <p className="text-gray-600 mb-6">
+                Please contact your administrator to reset your password. 
+                A notification has been sent to the admin about your request.
+              </p>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-6">
+                <p className="text-sm text-blue-800">
+                  <strong>User ID:</strong> {credentials.id}
+                </p>
+                <p className="text-sm text-blue-800 mt-1">
+                  The administrator will be notified of your password reset request.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowForgotPasswordModal(false)}
+                className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

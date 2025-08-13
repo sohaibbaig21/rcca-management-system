@@ -118,7 +118,7 @@ const IntroScreen: React.FC<IntroScreenProps> = ({ onComplete, onSkip }) => {
       <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-8 pointer-events-none">
         <div className="text-center mb-12">
           <h1 className="text-6xl font-bold text-white mb-6 animate-fade-in">
-            RCCA System
+            Operations RCCA System
           </h1>
           <p className="text-2xl text-blue-100 mb-8 max-w-2xl">
             Root Cause Corrective Action Management Platform

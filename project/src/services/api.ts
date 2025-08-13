@@ -43,6 +43,34 @@ export const authService = {
     }
   },
 
+  async forgotPassword(userId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Forgot password request failed');
+      }
+
+      const data = await response.json();
+      return {
+        success: data.success,
+        message: data.message
+      };
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      return {
+        success: false,
+        message: 'Failed to process forgot password request. Please try again.'
+      };
+    }
+  },
+
   async getUsers(): Promise<User[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/users`);
@@ -60,7 +88,7 @@ export const authService = {
 export const rccaService = {
   async getAllRCCAs(): Promise<any[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/rcca`);
+      const response = await fetch(`${API_BASE_URL}/api/rcca`);
       if (!response.ok) {
         throw new Error('Failed to fetch RCCAs');
       }
@@ -73,7 +101,7 @@ export const rccaService = {
 
   async createRCCA(rccaData: any): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/rcca`, {
+      const response = await fetch(`${API_BASE_URL}/api/rcca`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -92,18 +120,25 @@ export const rccaService = {
     }
   },
 
-  async updateRCCA(id: string, rccaData: any): Promise<any> {
+  async updateRCCA(id: string, rccaData: any, user?: any): Promise<any> {
     try {
-      const response = await fetch(`${API_BASE_URL}/rcca/${id}`, {
+      const requestBody = {
+        ...rccaData,
+        userId: user?.id,
+        isAdmin: user?.role === 'admin'
+      };
+      
+      const response = await fetch(`${API_BASE_URL}/api/rcca/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(rccaData),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to update RCCA');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update RCCA');
       }
 
       return await response.json();
@@ -156,6 +191,19 @@ export const rccaService = {
     }
   },
 
+  async getDraftRCCAs(): Promise<any[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/rcca/list/draft`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch draft RCCAs');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching draft RCCAs:', error);
+      return [];
+    }
+  },
+
   async getPendingRCCAs(): Promise<any[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/rcca/list/submitted`);
@@ -171,7 +219,7 @@ export const rccaService = {
 
   async getRCCAs(): Promise<any[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/rcca/list`);
+      const response = await fetch(`${API_BASE_URL}/api/rcca/list?includeRejected=true`);
       if (!response.ok) {
         throw new Error('Failed to fetch RCCAs');
       }
@@ -202,14 +250,19 @@ export const rccaService = {
     }
   },
 
-  async approveRCCA(rccaData: any): Promise<any> {
+  async approveRCCA(rccaData: any, approvedByUser?: any): Promise<any> {
     try {
+      const requestBody = {
+        ...rccaData,
+        approvedBy: approvedByUser?.id || approvedByUser // Include who is approving
+      };
+      
       const response = await fetch(`${API_BASE_URL}/api/rcca/approve/${rccaData._id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(rccaData),
+        body: JSON.stringify(requestBody),
       });
       if (!response.ok) {
         throw new Error('Failed to approve RCCA');
@@ -222,14 +275,14 @@ export const rccaService = {
   },
 
   async saveDraft(rccaData: any): Promise<any> {
-    // Save draft to backend (adjust endpoint as needed)
+    // Save draft to backend using the new draft endpoint
     try {
-      const response = await fetch(`${API_BASE_URL}/api/rcca/submit`, {
+      const response = await fetch(`${API_BASE_URL}/api/rcca/draft`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...rccaData, status: 'Draft' }),
+        body: JSON.stringify(rccaData),
       });
       if (!response.ok) {
         throw new Error('Failed to save draft');
@@ -244,6 +297,9 @@ export const rccaService = {
   async submitRCCA(rccaData: any): Promise<any> {
     // Submit RCCA to backend (adjust endpoint as needed)
     try {
+      console.log('API: submitRCCA called with data:', rccaData);
+      console.log('API: Making POST request to:', `${API_BASE_URL}/api/rcca/submit`);
+      
       const response = await fetch(`${API_BASE_URL}/api/rcca/submit`, {
         method: 'POST',
         headers: {
@@ -251,15 +307,100 @@ export const rccaService = {
         },
         body: JSON.stringify(rccaData),
       });
+      
+      console.log('API: Response status:', response.status);
+      console.log('API: Response ok:', response.ok);
+      
       if (!response.ok) {
-        throw new Error('Failed to submit RCCA');
+        const errorText = await response.text();
+        console.error('API: Response error text:', errorText);
+        throw new Error(`Failed to submit RCCA: ${response.status} ${response.statusText} - ${errorText}`);
+      }
+      
+      const result = await response.json();
+      console.log('API: Submit successful, result:', result);
+      return result;
+    } catch (error) {
+      console.error('API: Error submitting RCCA:', error);
+      throw error;
+    }
+  },
+
+  async rejectRCCA(id: string, reason: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/rcca/reject/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reason }),
+      });
+      if (!response.ok) {
+        throw new Error('Failed to reject RCCA');
       }
       return await response.json();
     } catch (error) {
-      console.error('Error submitting RCCA:', error);
+      console.error('Error rejecting RCCA:', error);
       throw error;
     }
+  },
+
+  async resubmitRCCA(id: string, rccaData: any): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/rcca/resubmit/${id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(rccaData),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to resubmit RCCA');
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error resubmitting RCCA:', error);
+      throw error;
+    }
+  },
+
+  getDraftsFromLocal: () => {
+    const draftsJSON = localStorage.getItem('rccaDrafts') || '[]';
+    const drafts = JSON.parse(draftsJSON);
+    return drafts.filter((d: any) => d.status === 'Draft');
   }
+};
+
+export const approveRCCA = async (id: string, approvedBy: string) => {
+  const res = await fetch(`${API_BASE_URL}/api/rcca/approve/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approvedBy })
+  });
+  return res.json();
+};
+
+export const rejectRCCA = async (id: string, reason: string, rejectedBy: string) => {
+  const res = await fetch(`${API_BASE_URL}/api/rcca/reject/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason, rejectedBy })
+  });
+  return res.json();
+};
+
+export const getNotifications = async (userId: string) => {
+  const res = await fetch(`${API_BASE_URL}/api/rcca/notifications/${userId}`);
+  return res.json();
+};
+
+export const markNotificationRead = async (notificationId: string) => {
+  const res = await fetch(`${API_BASE_URL}/api/rcca/notifications/${notificationId}/read`, {
+    method: 'POST',
+  });
+  return res.json();
 };
 
 // Minimal stub for emailService to avoid import error
@@ -275,17 +416,33 @@ export const emailService = {
 export const userService = {
   async uploadUsers(users: any[]): Promise<boolean> {
     try {
-      // Store users in localStorage for now
-      // In a real application, this would be sent to the backend
-      const existingUsers = JSON.parse(localStorage.getItem('uploadedUsers') || '[]');
-      const updatedUsers = [...existingUsers, ...users];
-      localStorage.setItem('uploadedUsers', JSON.stringify(updatedUsers));
+      // Send users to backend
+      const response = await fetch(`${API_BASE_URL}/users/upload`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ users }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to upload users to backend');
+      }
+
+      const result = await response.json();
       
-      // Mark that users have been uploaded
-      localStorage.setItem('usersUploaded', 'true');
-      
-      console.log(`Successfully uploaded ${users.length} users to the system`);
-      return true;
+      if (result.success) {
+        // Also store in localStorage as backup
+        const existingUsers = JSON.parse(localStorage.getItem('uploadedUsers') || '[]');
+        const updatedUsers = [...existingUsers, ...users];
+        localStorage.setItem('uploadedUsers', JSON.stringify(updatedUsers));
+        localStorage.setItem('usersUploaded', 'true');
+        
+        console.log(`Successfully uploaded ${users.length} users to the system`);
+        return true;
+      } else {
+        throw new Error('Backend rejected user upload');
+      }
     } catch (error) {
       console.error('Error uploading users:', error);
       return false;
@@ -304,38 +461,72 @@ export const userService = {
 
   async hasUploadedUsers(): Promise<boolean> {
     try {
+      // Check backend first
+      const response = await fetch(`${API_BASE_URL}/users`);
+      if (response.ok) {
+        const backendUsers = await response.json();
+        if (backendUsers.length > 0) {
+          return true;
+        }
+      }
+      
+      // Fallback to localStorage check
       const uploaded = localStorage.getItem('usersUploaded');
       const users = await this.getUploadedUsers();
       return uploaded === 'true' && users.length > 0;
     } catch (error) {
       console.error('Error checking uploaded users:', error);
-      return false;
+      // Fallback to localStorage only
+      const uploaded = localStorage.getItem('usersUploaded');
+      const users = await this.getUploadedUsers();
+      return uploaded === 'true' && users.length > 0;
     }
   },
 
   async getAllUsers(): Promise<any[]> {
     try {
-      // Combine backend users with uploaded users
-      const backendUsers = await authService.getUsers();
-      const uploadedUsers = await this.getUploadedUsers();
+      // Fetch users from backend
+      const response = await fetch(`${API_BASE_URL}/users`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch users from backend');
+      }
       
-      // Merge users, preferring uploaded users if there are duplicates
+      const backendUsers = await response.json();
+      
+      // Also get any additional users from localStorage as backup
+      const localStorageUsers = JSON.parse(localStorage.getItem('uploadedUsers') || '[]');
+      
+      // Merge users, preferring backend users if there are duplicates
       const userMap = new Map();
       
       // Add backend users first
-      backendUsers.forEach(user => {
+      backendUsers.forEach((user: any) => {
         userMap.set(user.id, user);
       });
       
-      // Add uploaded users (will override if duplicate ID)
-      uploadedUsers.forEach(user => {
+      // Add localStorage users (will override if duplicate ID)
+      localStorageUsers.forEach((user: any) => {
         userMap.set(user.id, user);
       });
       
       return Array.from(userMap.values());
     } catch (error) {
       console.error('Error getting all users:', error);
-      return [];
+      // Fallback to localStorage only
+      try {
+        return JSON.parse(localStorage.getItem('uploadedUsers') || '[]');
+      } catch {
+        return [];
+      }
     }
   }
 }; 
+
+export async function queryRCCAs(intent: string, filters: any, groupByDate?: boolean) {
+  const res = await fetch('http://localhost:5000/api/rcca/query', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ intent, filters, groupByDate })
+  });
+  return res.json();
+} 
