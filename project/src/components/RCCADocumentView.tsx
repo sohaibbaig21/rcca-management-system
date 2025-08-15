@@ -884,7 +884,7 @@ const RCCADocumentView: React.FC<RCCADocumentViewProps> = ({ rcca, employees }) 
   side: 'top', 
   boneStartPercent: { x: 32, y: 50 },
   boneEndPercent: { x: 44, y: 15 },    
-  labelPosPercent: { x: 42, y: 8 },
+  labelPosPercent: { x: 42, y: 10 },
   color: '#10b981',
   accent: '#6ee7b7'
 },
@@ -892,7 +892,7 @@ const RCCADocumentView: React.FC<RCCADocumentViewProps> = ({ rcca, employees }) 
   side: 'top', 
   boneStartPercent: { x: 56, y: 50 },
   boneEndPercent: { x: 68, y: 15 },    
-  labelPosPercent: { x: 70, y: 6 },
+  labelPosPercent: { x: 70, y: 10 },
   color: '#f59e0b',
   accent: '#fcd34d'
 },
@@ -900,7 +900,7 @@ const RCCADocumentView: React.FC<RCCADocumentViewProps> = ({ rcca, employees }) 
   side: 'bottom', 
   boneStartPercent: { x: 8, y: 50 }, 
   boneEndPercent: { x: 20, y: 142 },   
-  labelPosPercent: { x: 20, y: 143 },  
+  labelPosPercent: { x: 20, y: 95 },  
   color: '#8b5cf6',
   accent: '#c4b5fd'
 },
@@ -908,7 +908,7 @@ const RCCADocumentView: React.FC<RCCADocumentViewProps> = ({ rcca, employees }) 
   side: 'bottom', 
   boneStartPercent: { x: 32, y: 50 },
   boneEndPercent: { x: 44, y: 100 },    
-  labelPosPercent: { x: 46, y: 102 },
+  labelPosPercent: { x: 46, y: 80 },
   color: '#06b6d4',
   accent: '#67e8f9'
 },

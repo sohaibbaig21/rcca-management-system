@@ -2,7 +2,7 @@ const express = require('express');
 const fetch = require('node-fetch');
 const router = express.Router();
 
-const GEMINI_API_KEY = 'AIzaSyDUndVo480AuIKLCaVQ4Nrf6mffFdXXWsE';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 router.post('/chat', async (req, res) => {
   const { message } = req.body;
